@@ -1,9 +1,9 @@
 import logging
 from snowflake.snowpark import Session, DataFrame
-from snowflake.snowpark.functions import col, lit, sum as sf_sum, count_distinct, avg, rank,when,trim,split,sproc
+from snowflake.snowpark.functions import col, lit, sum as sf_sum, count_distinct, avg, rank,when,trim,split,sproc,ai_extract,nullif
 from snowflake.snowpark.window import Window
 
-from snowflake.cortex import sentiment,complete,extract_answer,summarize,translate,classify_text
+from snowflake.cortex import sentiment,complete,summarize,translate,classify_text
 from snowflake.snowpark.types import StringType
 
 logging.basicConfig(level=logging.INFO)
@@ -58,7 +58,10 @@ class OrderAnalytics:
             )
 
             order_details=order_details.withColumn('street_temp', 
-                          extract_answer(col('address'),'what is name of the state of the customer')[0]['answer'] \
+                          nullif(
+                              ai_extract(col('address'), {'state': 'Which US state is this address in? Infer it from the city if the state is not written.'})['response']['state'].cast(StringType()),
+                              lit('None'),
+                          )
                           ).withColumn('state', when(col('street_temp').contains(lit(',')),trim(split(col('street_temp'),lit(','))[1])               
                 ).otherwise(col('street_temp')).cast(StringType()))
         
