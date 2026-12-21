@@ -17,12 +17,12 @@ Key Features:
 import snowflake.snowpark as snowpark
 from snowflake.snowpark.files import SnowflakeFile
 import pandas as pd
-from snowflake.snowpark.functions import col, count, sum, avg, max, mode, current_timestamp, array_agg, object_construct,when,lit,split,trim,exp,explode,date_trunc
+from snowflake.snowpark.functions import col, count, sum, avg, max, mode, current_timestamp, array_agg, object_construct,when,lit,split,trim,exp,explode,date_trunc,ai_extract,nullif
 from snowflake.snowpark import Session,DataFrame
 from snowflake.snowpark.functions import sproc
 from snowflake.snowpark import DataFrame,Session
 from snowflake.snowpark.functions import when
-from snowflake.cortex import sentiment,complete,extract_answer,summarize,translate,classify_text
+from snowflake.cortex import sentiment,complete,summarize,translate,classify_text
 from snowflake.snowpark.types import StringType,FloatType,ArrayType,TimestampType
 
 import logging
@@ -125,7 +125,10 @@ class DataTransformations:
         silver_customer_df=self.session.table("SILVER_CUSTOMERS")
         silver_order_df = bronze_order_df
         silver_customer_df=silver_customer_df.withColumn('street_temp', 
-                          extract_answer(col('address'),'what is name of the state of the customer')[0]['answer'] \
+                          nullif(
+                              ai_extract(col('address'), {'state': 'What is the name of the state of the customer?'})['response']['state'].cast(StringType()),
+                              lit('None'),
+                          )
                           ).withColumn('state', when(col('street_temp').contains(lit(',')),trim(split(col('street_temp'),lit(','))[1])               
                 ).otherwise(col('street_temp')).cast(StringType()))
         
